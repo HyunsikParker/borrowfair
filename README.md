@@ -4,7 +4,7 @@ A local equipment-lending planner for a small student club or lending desk. Comp
 
 BorrowFair is a planning prototype. It does not reserve equipment, contact borrowers, manage checkout or synchronize between devices. The included film-club round is fictional.
 
-[Open the app](https://hyunsikparker.github.io/borrowfair/) · [Watch the walkthrough](https://hyunsikparker.github.io/borrowfair/demo.html)
+The [GenHacks entry](https://devpost.com/software/borrowfair) links to the live app and video.
 
 ## Run
 
@@ -66,27 +66,26 @@ The browser stores the workspace locally. No application endpoint receives the r
 
 The local server binds to loopback. Static hosting may log ordinary visitor requests according to the host's privacy policy; that is separate from the app's local workspace storage. There is no analytics script, external font or runtime model API.
 
-## Verification
+## Tests
+
+Run the allocation tests with Node.js 22 or later.
 
 ```sh
 npm test
 ```
 
-Eleven Node tests passed, including 400 deterministic small rounds compared with a separate exhaustive subset oracle. Tests cover quantities, return boundaries, keeps, conflicting aliases, invalid dates, limited search, input order and the extra-unit comparison.
+The tests compare the planner with an exhaustive search on 400 small lending rounds. They also cover equipment quantities, return dates, conflicting requests and the extra-unit comparison.
 
-The browser checks use Playwright and an installed Google Chrome:
+To check the browser workflows, start the app, then run the following command in a second terminal with Playwright and Google Chrome installed.
 
 ```sh
-# With Playwright available in your Node environment and npm start running:
 node test/ui.mjs
 ```
-
-Ten browser scenarios passed on Chrome 156.0.8078.79. The recorded checks include editing, deletion, previewed restore, malformed import, export round trips, cross-tab stale writes, unavailable storage, damaged saved data, keyboard dialog handling and layout widths down to 320 CSS pixels. Automated axe checks found no violations in the three main views for the selected WCAG A/AA rules. This does not establish full accessibility conformance, screen-reader usability or physical-device support. See [VALIDATION.md](VALIDATION.md).
 
 ## Context and authorship
 
 [Cornell Mann Library's equipment page](https://mann.library.cornell.edu/laptops-equipment) describes a real equipment-lending service with limited loan periods and first-come availability. It is background context, not an endorsement, integration or claim that the library needs this prototype. No institutional or borrower data is used.
 
-BorrowFair was started on November 1, 2026, after the GenHacks build window opened. OpenAI Codex generated and revised the implementation, tests, interface copy and documentation. No earlier finished hackathon application was copied. The allocation engine is deterministic; it does not use an AI model at runtime. No user interviews, field deployment, official judging result or award is claimed.
+Work on BorrowFair began on November 1, 2026. OpenAI Codex generated and revised the implementation, tests, interface copy and documentation. No earlier finished hackathon application was copied. The allocation engine is deterministic; it does not use an AI model at runtime. No user interviews, field deployment, official judging result or award is claimed.
 
 Released under the [MIT License](LICENSE).
