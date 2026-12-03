@@ -21,15 +21,21 @@ function storageNotice() {
   box.replaceChildren();
   const p=document.createElement('p');p.textContent=invalidRaw !== null ? 'The saved file is unreadable. It has not been replaced. Download it before starting again or restore a valid backup.' : blocked ? 'This workspace changed in another tab. Your visible draft has not been overwritten. Export it or reload the saved workspace before editing.' : `${savingError} Your current draft is still on screen. Export a backup before leaving.`;box.append(p);
   if (invalidRaw !== null) { const b=document.createElement('button');b.textContent='Download unreadable data';b.onclick=()=>download('borrowfair-unreadable.txt',invalidRaw,'text/plain');box.append(b); }
-  if (blocked && invalidRaw === null) { const b=document.createElement('button');b.textContent='Reload saved workspace';b.onclick=()=>location.reload();box.append(b); }
+  if (blocked) { const b=document.createElement('button');b.textContent='Reload saved workspace';b.onclick=()=>location.reload();box.append(b); }
   const b=document.createElement('button');b.textContent='Open recovery options';b.onclick=()=>$('#options').showModal();box.append(b);
 }
 async function commit(next, { replace = false }={}) {
   const errors=validateBoard(next); if(errors.length) { alert(errors.join('\n')); return false; }
   const work=()=>{
-    if(blocked&&!replace) { storageNotice(); $('#storage-notice').scrollIntoView({block:'center'}); return false; }
     let raw; try { raw=localStorage.getItem(KEY); } catch { raw=baseRaw; }
-    if(!replace && raw!==baseRaw) { blocked=true;storageNotice();return false; }
+    const recoveringUnreadable = replace && invalidRaw !== null && raw === invalidRaw;
+    if (raw !== baseRaw || (blocked && !recoveringUnreadable)) {
+      blocked = true;
+      if ($('#options').open) $('#options').close();
+      storageNotice();
+      $('#storage-notice').scrollIntoView({block:'center'});
+      return false;
+    }
     board=next; savingError='';
     try { const encoded=JSON.stringify(board);localStorage.setItem(KEY,encoded);baseRaw=encoded;blocked=false;invalidRaw=null;$('#save-state').textContent='Saved on this device'; }
     catch { savingError='Browser storage is unavailable.';$('#save-state').textContent='Not saved'; if(replace){blocked=false;invalidRaw=null;} }

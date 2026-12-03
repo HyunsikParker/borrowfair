@@ -61,6 +61,30 @@ await run('another tab cannot silently replace a stale workspace',async(p,c)=>{
  await second.getByRole('button',{name:'Keep R02',exact:true}).click();assert.deepEqual(await second.evaluate(()=>JSON.parse(localStorage.getItem('borrowfair.workspace.v1')).pins),['R01']);
  await second.getByRole('button',{name:'Reload saved workspace'}).click();await ready(second,6);
 });
+await run('a stale tab cannot reset or restore over a newer saved round', async (p, context) => {
+ const second = await context.newPage();
+ await second.goto(base);
+ await ready(second);
+ await second.getByRole('button', {name:'Workspace options', exact:true}).click();
+ await p.getByRole('button', {name:'Keep R01', exact:true}).click();
+ await ready(p, 6);
+ const saved = await p.evaluate(() => localStorage.getItem('borrowfair.workspace.v1'));
+ second.once('dialog', dialog => dialog.accept());
+ await second.getByRole('button', {name:'Start a blank workspace', exact:true}).click();
+ await second.evaluate(() => navigator.locks.request('borrowfair.workspace.write', () => {}));
+ assert.equal(await second.evaluate(() => localStorage.getItem('borrowfair.workspace.v1')), saved);
+ await second.getByRole('button', {name:'Workspace options', exact:true}).click();
+ const backup = {...JSON.parse(saved), title:'Earlier backup', pins:[]};
+ await second.locator('#import-file').setInputFiles({
+   name:'backup.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(backup))
+ });
+ second.once('dialog', dialog => dialog.accept());
+ await second.getByRole('button', {name:'Replace current workspace', exact:true}).click();
+ await second.evaluate(() => navigator.locks.request('borrowfair.workspace.write', () => {}));
+ assert.equal(await second.evaluate(() => localStorage.getItem('borrowfair.workspace.v1')), saved);
+ await second.getByRole('button', {name:'Reload saved workspace'}).click();
+ await ready(second, 6);
+});
 await run('zero available units produce a valid reduced plan and clear conflict reasons',async p=>{
  await p.getByRole('button',{name:'Requests & equipment'}).click();await p.getByRole('spinbutton',{name:'Camera available units'}).fill('0');await p.locator('[data-stock="camera"]').getByRole('button',{name:'Save',exact:true}).click();
  await p.getByRole('button',{name:'Allocation plan'}).click();await ready(p,5);const row=p.locator('.loan-row').filter({has:p.getByRole('button',{name:'Keep R02',exact:true})});await row.getByRole('button',{name:'Why not selected?'}).click();assert.ok((await row.innerText()).includes('insufficient units'));
