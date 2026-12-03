@@ -58,13 +58,39 @@ function requestEditor(id) {
   if(!board.resources.length){setView('inputs');$('#add-equipment').focus();return;}
   const today=new Date().toISOString().slice(0,10), start=board.requests[0]?.start||today;
   const r=board.requests.find(r=>r.id===id)||{id:'',borrower:'',purpose:'',start,end:dateString(dayNumber(start)+1),received:today<start?today:start,previousLoans:0,needs:{}};
-  openEditor(id?`Edit ${id}`:'Add request',`${field('Borrower alias','borrower',r.borrower,'text','required maxlength="50" autocomplete="off"')}${field('Purpose or project','purpose',r.purpose,'text','required maxlength="120"')}<div class="field-grid">${field('Pickup date (included)','start',r.start,'date','required')}${field('Return date (not occupied)','end',r.end,'date','required')}</div><div class="field-grid">${field('Request received','received',r.received,'date','required')}${field('Previous loans','previousLoans',r.previousLoans,'number','required min="0" max="1000" step="1"')}</div><p><small>Previous loans applies to all requests using this alias. Multiple requests are alternatives; only one can be selected.</small></p><fieldset><legend>Equipment needed together</legend><div class="need-grid">${board.resources.map(t=>field(t.name,`need-${t.id}`,r.needs[t.id]||0,'number','required min="0" max="20" step="1"')).join('')}</div><small>Enter 0 for equipment not needed.</small></fieldset>`,f=>{
+  openEditor(id?`Edit ${id}`:'Add request',`${field('Borrower alias','borrower',r.borrower,'text','required maxlength="50" autocomplete="off"')}${field('Purpose or project','purpose',r.purpose,'text','required maxlength="120"')}<div class="field-grid">${field('Pickup date (included)','start',r.start,'date','required')}${field('Return date (not occupied)','end',r.end,'date','required')}</div><div class="field-grid">${field('Request received','received',r.received,'date','required')}${field('Previous loans','previousLoans',r.previousLoans,'number','required min="0" max="1000" step="1"')}</div><p><small id="loan-history-hint"></small> <small>Only one request per borrower can be selected.</small></p><fieldset><legend>Equipment needed together</legend><div class="need-grid">${board.resources.map(t=>field(t.name,`need-${t.id}`,r.needs[t.id]||0,'number','required min="0" max="20" step="1"')).join('')}</div><small>Enter 0 for equipment not needed.</small></fieldset>`,f=>{
     const next=clone(board);let newId=id;
     if(!newId){let i=1;while(next.requests.some(x=>x.id===`R${String(i).padStart(2,'0')}`))i++;newId=`R${String(i).padStart(2,'0')}`;}
     const req={id:newId,borrower:f.get('borrower').trim(),purpose:f.get('purpose').trim(),start:f.get('start'),end:f.get('end'),received:f.get('received'),previousLoans:Number(f.get('previousLoans')),needs:Object.fromEntries(next.resources.map(t=>[t.id,Number(f.get(`need-${t.id}`))]).filter(([,n])=>n!==0))};
-    next.requests=next.requests.filter(x=>x.id!==newId);next.requests.push(req);for(const x of next.requests)if(borrowerKey(x)===borrowerKey(req))x.previousLoans=req.previousLoans;
+    const key = borrowerKey(req);
+    const existing = next.requests.find(other => borrowerKey(other) === key);
+    const editingOwnHistory = id && borrowerKey(r) === key;
+    if (existing && !editingOwnHistory) req.previousLoans = existing.previousLoans;
+    next.requests = next.requests.filter(other => other.id !== newId);
+    if (editingOwnHistory) {
+      for (const other of next.requests) {
+        if (borrowerKey(other) === key) other.previousLoans = req.previousLoans;
+      }
+    }
+    next.requests.push(req);
     return next;
   });
+  const { borrower, previousLoans } = $('#edit-form').elements;
+  previousLoans.setAttribute('aria-describedby', 'loan-history-hint');
+  let sourceKey;
+  function showHistory() {
+    const key = borrowerKey({ borrower: borrower.value });
+    const existing = board.requests.find(other => borrowerKey(other) === key);
+    const nextKey = existing ? key : null;
+    if (sourceKey !== nextKey) previousLoans.value = existing?.previousLoans ?? 0;
+    sourceKey = nextKey;
+    previousLoans.readOnly = Boolean(existing && !(id && key === borrowerKey(r)));
+    $('#loan-history-hint').textContent = previousLoans.readOnly
+      ? 'Using the saved loan count for this alias. To correct it, edit an existing request.'
+      : existing ? 'Changing this count updates every request for this alias.' : 'Enter the number of earlier loans for this borrower.';
+  }
+  borrower.addEventListener('input', showHistory);
+  showHistory();
 }
 $('#add-request').onclick=()=>requestEditor();
 $('#add-equipment').onclick=()=>openEditor('Add equipment',field('Equipment name','name','','text','required maxlength="60"')+field('Available units','units',1,'number','required min="0" max="20" step="1"'),f=>{const n=clone(board);let i=1;while(n.resources.some(x=>x.id===`item${i}`))i++;n.resources.push({id:`item${i}`,name:f.get('name').trim(),units:Number(f.get('units'))});return n;});

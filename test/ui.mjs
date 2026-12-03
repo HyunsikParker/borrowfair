@@ -31,6 +31,27 @@ await run('extra-unit comparison is unapplied until explicit action',async p=>{
  assert.ok((await p.locator('#stock-summary').innerText()).endsWith('Tripod\n3'));
  await p.reload();await ready(p,10);
 });
+await run('alternative requests inherit borrower history and explicit corrections stay shared',async p=>{
+ const alias=p.getByLabel('Borrower alias',{exact:true});
+ const history=p.getByLabel('Previous loans',{exact:true});
+ const noraCounts=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('borrowfair.workspace.v1')).requests
+   .filter(r=>r.borrower.trim().toLowerCase()==='nora').map(r=>r.previousLoans));
+ const save=async()=>{await p.getByRole('button',{name:'Save changes',exact:true}).click();await p.locator('#editor').waitFor({state:'hidden'});};
+ await p.getByRole('button',{name:'Add request',exact:true}).click();
+ await alias.fill('  nORA  ');assert.equal(await history.inputValue(),'4');assert.equal(await history.isEditable(),false);
+ await p.getByLabel('Purpose or project',{exact:true}).fill('Alternative pickup');
+ await p.locator('input[name="need-camera"]').fill('1');await save();
+ assert.deepEqual(await noraCounts(),[4,4,4]);
+ await p.getByRole('button',{name:'Requests & equipment'}).click();
+ await p.getByRole('button',{name:'Edit R13',exact:true}).click();
+ await history.fill('5');await save();assert.deepEqual(await noraCounts(),[5,5,5]);
+ await p.getByRole('button',{name:'Edit R13',exact:true}).click();await alias.fill('Ian');
+ assert.equal(await history.inputValue(),'3');assert.equal(await history.isEditable(),false);
+ await save();await p.reload();assert.deepEqual(await noraCounts(),[5,5]);
+ const ian=await p.evaluate(()=>JSON.parse(localStorage.getItem('borrowfair.workspace.v1')).requests
+   .filter(r=>r.borrower==='Ian').map(r=>r.previousLoans));
+ assert.deepEqual(ian,[3,3]);
+});
 await run('request validation, edit, quantities and explicit removal',async p=>{
  await p.getByRole('button',{name:'Add request',exact:true}).click();
  await p.getByLabel('Borrower alias',{exact:true}).fill('Tess');await p.getByLabel('Purpose or project',{exact:true}).fill('A fictional new request');
